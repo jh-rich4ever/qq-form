@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>管理员后台</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 16px; background: #f3f4f6; }
+    h1 { margin-bottom: 16px; }
+    table { width: 100%; border-collapse: collapse; background: #fff; }
+    th, td { border: 1px solid #e5e7eb; padding: 8px; font-size: 0.9rem; }
+    th { background: #f9fafb; text-align: left; }
+    .toolbar { margin-bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+    button { padding: 6px 12px; border-radius: 6px; border: none; background: #2563eb; color: #fff; cursor: pointer; font-size: 0.85rem; }
+    button.secondary { background: #6b7280; }
+    #msg { margin-top: 8px; font-size: 0.85rem; color: #6b7280; }
+    #loginForm { margin-bottom: 16px; }
+    input { padding: 6px; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <h1>管理员后台</h1>
+
+  <form id="loginForm">
+    <input id="username" placeholder="用户名">
+    <input id="password" type="password" placeholder="密码">
+    <button type="submit">登录</button>
+  </form>
+
+  <div class="toolbar">
+    <button id="refreshBtn">刷新数据</button>
+    <button id="exportCsvBtn" class="secondary">导出 CSV</button>
+    <button id="logoutBtn" class="secondary">退出登录</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>QQ（脱敏）</th>
+        <th>备注</th>
+        <th>IP</th>
+        <th>提交时间</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  <div id="msg"></div>
+
+  <script>
+    const loginForm = document.getElementById("loginForm");
+    const tbody = document.getElementById("tbody");
+    const msg = document.getElementById("msg");
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value;
+      try {
+        const res = await fetch("/admin/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || "登录失败");
+        msg.textContent = "登录成功";
+        await loadData();
+      } catch (err) {
+        msg.textContent = "登录失败：" + err.message;
+      }
+    });
+
+    async function loadData() {
+      try {
+        const res = await fetch("/admin/submissions");
+        if (res.status === 401) {
+          msg.textContent = "请先登录";
+          return;
+        }
+        const data = await res.json();
+        tbody.innerHTML = "";
+        data.forEach((row) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${row.id}</td>
+            <td>${row.qq_masked}</td>
+            <td>${row.note || ""}</td>
+            <td>${row.ip}</td>
+            <td>${row.created_at}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+        msg.textContent = `共 ${data.length} 条记录`;
+      } catch (err) {
+        msg.textContent = "加载失败：" + err.message;
+      }
+    }
+
+    document.getElementById("refreshBtn").onclick = loadData;
+
+    document.getElementById("exportCsvBtn").onclick = () => {
+      window.location.href = "/admin/export/csv";
+    };
+
+    document.getElementById("logoutBtn").onclick = async () => {
+      await fetch("/admin/logout", { method: "POST" });
+      msg.textContent = "已退出登录";
+      tbody.innerHTML = "";
+    };
+  </script>
+</body>
+</html>
+

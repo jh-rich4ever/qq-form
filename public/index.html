@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>QQ 账号登记</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f3f4f6;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 16px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px;
+      max-width: 400px;
+      width: 100%;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+    }
+    h1 {
+      margin: 0 0 16px;
+      font-size: 1.5rem;
+      text-align: center;
+    }
+    .field {
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      font-size: 0.9rem;
+      margin-bottom: 4px;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #d1d5db;
+      font-size: 0.95rem;
+      box-sizing: border-box;
+    }
+    .error {
+      color: #dc2626;
+      font-size: 0.8rem;
+      margin-top: 4px;
+    }
+    .btn {
+      width: 100%;
+      padding: 10px;
+      border-radius: 999px;
+      border: none;
+      background: #2563eb;
+      color: #fff;
+      font-size: 1rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .hint {
+      font-size: 0.8rem;
+      color: #6b7280;
+      margin-top: 8px;
+      text-align: center;
+    }
+    @media (max-width: 480px) {
+      .card { padding: 16px; }
+      h1 { font-size: 1.25rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>QQ 账号登记</h1>
+    <form id="qqForm">
+      <div class="field">
+        <label for="qq">QQ 号</label>
+        <input id="qq" name="qq" type="text" inputmode="numeric" placeholder="请输入 QQ 号">
+        <div id="qqError" class="error"></div>
+      </div>
+
+      <div class="field">
+        <label for="note">备注（可选）</label>
+        <textarea id="note" name="note" rows="3" placeholder="例如：项目成员、测试号等"></textarea>
+      </div>
+
+      <button type="submit" id="submitBtn" class="btn">提交</button>
+      <div id="formMsg" class="hint"></div>
+    </form>
+  </div>
+
+  <script>
+    const form = document.getElementById("qqForm");
+    const qqInput = document.getElementById("qq");
+    const noteInput = document.getElementById("note");
+    const qqError = document.getElementById("qqError");
+    const submitBtn = document.getElementById("submitBtn");
+    const formMsg = document.getElementById("formMsg");
+    let isSubmitting = false;
+
+    function validateQQ(value) {
+      if (!/^\d{5,11}$/.test(value)) {
+        return "QQ 号必须为 5~11 位纯数字";
+      }
+      return "";
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (isSubmitting) return;
+
+      const qq = qqInput.value.trim();
+      const note = noteInput.value.trim();
+
+      const qqErr = validateQQ(qq);
+      qqError.textContent = qqErr;
+      formMsg.textContent = "";
+      if (qqErr) return;
+
+      isSubmitting = true;
+      submitBtn.disabled = true;
+      submitBtn.textContent = "提交中...";
+
+      try {
+        const res = await fetch("/api/qq-submissions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ qq, note })
+        });
+
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.message || "提交失败");
+        }
+
+        formMsg.textContent = "提交成功，感谢！";
+        form.reset();
+      } catch (err) {
+        formMsg.textContent = "提交失败：" + err.message;
+      } finally {
+        isSubmitting = false;
+        submitBtn.disabled = false;
+        submitBtn.textContent = "提交";
+      }
+    });
+  </script>
+</body>
+</html>
+
